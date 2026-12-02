@@ -15,13 +15,21 @@ import ScreenHeader from '../components/ScreenHeader';
 import { CATEGORIES } from '../data/recipes';
 import { COLORS, RADII, SHADOWS } from '../theme/colors';
 
-export default function AgregarRecetaScreen({ onPressBack, onSave }) {
+export default function AgregarRecetaScreen({ navigation, onPressBack, onSave }) {
   const [nombre, setNombre] = useState('');
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [ingredientes, setIngredientes] = useState('');
   const [preparacion, setPreparacion] = useState('');
   const [tiempo, setTiempo] = useState('');
+
+  const handlePressBack = () => {
+    if (onPressBack) {
+      onPressBack();
+      return;
+    }
+    navigation?.goBack();
+  };
 
   const toggleCategory = (category) => {
     setSelectedCategories((prev) =>
@@ -60,7 +68,7 @@ export default function AgregarRecetaScreen({ onPressBack, onSave }) {
           <ScreenHeader
             variant="inline"
             title="Agregar receta"
-            onPressBack={onPressBack}
+            onPressBack={handlePressBack}
           />
 
           <View style={styles.fieldGroup}>

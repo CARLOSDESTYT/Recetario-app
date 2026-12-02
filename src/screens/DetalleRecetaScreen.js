@@ -6,16 +6,29 @@ import { SAMPLE_RECIPES } from '../data/recipes';
 import { COLORS, RADII, SHADOWS } from '../theme/colors';
 
 export default function DetalleRecetaScreen({
+  navigation,
+  route,
   recipe = SAMPLE_RECIPES[1],
   onPressBack,
 }) {
-  const categories = Array.isArray(recipe?.categories)
-    ? recipe.categories
+  const currentRecipe = route?.params?.recipe ?? recipe;
+  const categories = Array.isArray(currentRecipe?.categories)
+    ? currentRecipe.categories
     : [];
-  const ingredients = Array.isArray(recipe?.ingredients)
-    ? recipe.ingredients
+  const ingredients = Array.isArray(currentRecipe?.ingredients)
+    ? currentRecipe.ingredients
     : [];
-  const steps = Array.isArray(recipe?.steps) ? recipe.steps : [];
+  const steps = Array.isArray(currentRecipe?.steps)
+    ? currentRecipe.steps
+    : [];
+
+  const handlePressBack = () => {
+    if (onPressBack) {
+      onPressBack();
+      return;
+    }
+    navigation?.goBack();
+  };
 
   return (
     <ScreenContainer>
@@ -27,13 +40,13 @@ export default function DetalleRecetaScreen({
           variant="inline"
           centered
           title="Detalle"
-          onPressBack={onPressBack}
+          onPressBack={handlePressBack}
         />
 
         <View style={styles.heroImageWrapper}>
-          {recipe?.image ? (
+          {currentRecipe?.image ? (
             <Image
-              source={recipe.image}
+              source={currentRecipe.image}
               style={styles.heroImage}
               resizeMode="cover"
             />
@@ -44,9 +57,9 @@ export default function DetalleRecetaScreen({
           )}
         </View>
 
-        <Text style={styles.recipeTitle}>{recipe?.title}</Text>
+        <Text style={styles.recipeTitle}>{currentRecipe?.title}</Text>
         <Text style={styles.recipeMeta}>
-          {recipe?.duration} min
+          {currentRecipe?.duration} min
           {categories.length > 0 ? ` • ${categories.join(' • ')}` : ''}
         </Text>
 

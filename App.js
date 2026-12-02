@@ -1,17 +1,33 @@
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import AgregarRecetaScreen from './src/screens/AgregarRecetaScreen';
+import DetalleRecetaScreen from './src/screens/DetalleRecetaScreen';
 import InicioScreen from './src/screens/InicioScreen';
+import RecetasScreen from './src/screens/RecetasScreen';
+import { COLORS } from './src/theme/colors';
 
-// Pantallas disponibles en src/screens/ listas para conectarse con navegación:
-// - InicioScreen
-// - RecetasScreen
-// - AgregarRecetaScreen
-// - DetalleRecetaScreen
+const Stack = createNativeStackNavigator();
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <InicioScreen />
+      <NavigationContainer>
+        <Stack.Navigator
+          initialRouteName="Inicio"
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: COLORS.background },
+          }}
+        >
+          <Stack.Screen name="Inicio" component={InicioScreen} />
+          <Stack.Screen name="Recetas" component={RecetasScreen} />
+          <Stack.Screen name="AgregarReceta" component={AgregarRecetaScreen} />
+          <Stack.Screen name="DetalleReceta" component={DetalleRecetaScreen} />
+        </Stack.Navigator>
+      </NavigationContainer>
     </SafeAreaProvider>
   );
 }

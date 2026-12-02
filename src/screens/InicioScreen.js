@@ -12,10 +12,11 @@ import ProjectInfoModal from '../components/ProjectInfoModal';
 import RecipeCard from '../components/RecipeCard';
 import ScreenContainer from '../components/ScreenContainer';
 import SearchBar from '../components/SearchBar';
-import { BEAR_CHEF_IMAGE, PROJECT_INFO, SAMPLE_RECIPES } from '../data/recipes';
+import { BEAR_CHEF_IMAGE, SAMPLE_RECIPES } from '../data/recipes';
 import { COLORS, RADII, SHADOWS } from '../theme/colors';
 
 export default function InicioScreen({
+  navigation,
   recipes = SAMPLE_RECIPES,
   onPressRecipe,
   onPressAdd,
@@ -23,6 +24,30 @@ export default function InicioScreen({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [infoVisible, setInfoVisible] = useState(false);
+
+  const handlePressRecipe = (recipe) => {
+    if (onPressRecipe) {
+      onPressRecipe(recipe);
+      return;
+    }
+    navigation?.navigate('DetalleReceta', { recipe });
+  };
+
+  const handlePressAdd = () => {
+    if (onPressAdd) {
+      onPressAdd();
+      return;
+    }
+    navigation?.navigate('AgregarReceta');
+  };
+
+  const handlePressSearch = () => {
+    if (onPressSearch) {
+      onPressSearch(searchQuery);
+      return;
+    }
+    navigation?.navigate('Recetas', { query: searchQuery });
+  };
 
   return (
     <ScreenContainer>
@@ -50,7 +75,7 @@ export default function InicioScreen({
           <SearchBar
             value={searchQuery}
             onChangeText={setSearchQuery}
-            onPressSearch={() => onPressSearch?.(searchQuery)}
+            onPressSearch={handlePressSearch}
             style={styles.searchBar}
           />
 
@@ -71,24 +96,14 @@ export default function InicioScreen({
             <RecipeCard
               key={recipe.id}
               recipe={recipe}
-              onPress={onPressRecipe}
+              onPress={handlePressRecipe}
             />
           ))}
-
-          <View style={styles.footerCard}>
-            <Text style={styles.footerTitle}>{PROJECT_INFO.subject}</Text>
-            <Text style={styles.footerMeta}>
-              Profesor: {PROJECT_INFO.professor} · Calendario: {PROJECT_INFO.calendar}
-            </Text>
-            <Text style={styles.footerMembers}>
-              {PROJECT_INFO.members.join('  •  ')}
-            </Text>
-          </View>
         </ScrollView>
 
         <TouchableOpacity
           style={styles.fab}
-          onPress={onPressAdd}
+          onPress={handlePressAdd}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Agregar nueva receta"
@@ -158,30 +173,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.textPrimary,
     marginBottom: 14,
-  },
-  footerCard: {
-    marginTop: 10,
-    padding: 14,
-    borderRadius: RADII.md,
-    backgroundColor: COLORS.inputBackground,
-    borderWidth: 1,
-    borderColor: COLORS.divider,
-  },
-  footerTitle: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: COLORS.primary,
-    marginBottom: 3,
-  },
-  footerMeta: {
-    fontSize: 11.5,
-    color: COLORS.textSecondary,
-    marginBottom: 4,
-  },
-  footerMembers: {
-    fontSize: 11,
-    lineHeight: 16,
-    color: COLORS.textMuted,
   },
   fab: {
     position: 'absolute',

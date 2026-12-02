@@ -16,17 +16,35 @@ import { CATEGORIES, SEARCH_PLACEHOLDER_RECIPES } from '../data/recipes';
 import { COLORS, RADII, SHADOWS } from '../theme/colors';
 
 export default function RecetasScreen({
+  navigation,
+  route,
   recipes = SEARCH_PLACEHOLDER_RECIPES,
   initialSelectedCategories = ['Comida', 'Postre'],
   onPressBack,
   onPressRecipe,
   onPressSearch,
 }) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(route?.params?.query ?? '');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState(
     initialSelectedCategories
   );
+
+  const handlePressBack = () => {
+    if (onPressBack) {
+      onPressBack();
+      return;
+    }
+    navigation?.goBack();
+  };
+
+  const handlePressRecipe = (recipe) => {
+    if (onPressRecipe) {
+      onPressRecipe(recipe);
+      return;
+    }
+    navigation?.navigate('DetalleReceta', { recipe });
+  };
 
   const toggleCategory = (category) => {
     setSelectedCategories((prev) =>
@@ -45,7 +63,7 @@ export default function RecetasScreen({
         <ScreenHeader
           variant="stacked"
           title="Resultados de búsqueda:"
-          onPressBack={onPressBack}
+          onPressBack={handlePressBack}
         />
 
         <SearchBar
@@ -111,7 +129,7 @@ export default function RecetasScreen({
           <RecipeCard
             key={recipe.id}
             recipe={recipe}
-            onPress={onPressRecipe}
+            onPress={handlePressRecipe}
           />
         ))}
       </ScrollView>
