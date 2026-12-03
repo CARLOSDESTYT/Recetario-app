@@ -5,6 +5,7 @@ import {
   saveCategories,
   saveRecipes,
 } from '../storage/recipeStorage';
+import { formatCategoryName } from '../utils/recipeUtils';
 
 const RecipesContext = createContext(null);
 
@@ -49,21 +50,57 @@ export function RecipesProvider({ children }) {
   }, []);
 
   const addCategory = useCallback(async (rawName) => {
-    const trimmed = String(rawName ?? '').trim();
-    if (!trimmed) {
+    const formatted = formatCategoryName(rawName);
+    if (!formatted) {
       return null;
     }
 
-    const existing = findExistingCategory(categoriesRef.current, trimmed);
+    const existing = findExistingCategory(categoriesRef.current, formatted);
     if (existing) {
       return existing;
     }
 
-    const nextCategories = [...categoriesRef.current, trimmed];
+    const nextCategories = [...categoriesRef.current, formatted];
     categoriesRef.current = nextCategories;
     setCategories(nextCategories);
     await saveCategories(nextCategories);
-    return trimmed;
+    return formatted;
+  }, []);
+
+  const deleteCategory = useCallback(async (categoryName) => {
+    const target = String(categoryName ?? '').trim().toLowerCase();
+    if (!target) {
+      return;
+    }
+
+    const nextCategories = categoriesRef.current.filter(
+      (item) => item.toLowerCase() !== target
+    );
+    categoriesRef.current = nextCategories;
+    setCategories(nextCategories);
+
+    let recipesChanged = false;
+    const nextRecipes = recipesRef.current.map((recipe) => {
+      const currentCats = Array.isArray(recipe.categories) ? recipe.categories : [];
+      const filteredCats = currentCats.filter(
+        (cat) => cat.toLowerCase() !== target
+      );
+      if (filteredCats.length !== currentCats.length) {
+        recipesChanged = true;
+        return { ...recipe, categories: filteredCats };
+      }
+      return recipe;
+    });
+
+    if (recipesChanged) {
+      recipesRef.current = nextRecipes;
+      setRecipes(nextRecipes);
+    }
+
+    await Promise.all([
+      saveCategories(nextCategories),
+      recipesChanged ? saveRecipes(nextRecipes) : Promise.resolve(),
+    ]);
   }, []);
 
   const addRecipe = useCallback(async (recipeData) => {
@@ -76,13 +113,13 @@ export function RecipesProvider({ children }) {
     let categoriesChanged = false;
 
     for (const rawCat of rawCategories) {
-      const trimmed = String(rawCat ?? '').trim();
-      if (!trimmed) {
+      const formatted = formatCategoryName(rawCat);
+      if (!formatted) {
         continue;
       }
 
-      const existing = findExistingCategory(nextCategories, trimmed);
-      const canonical = existing ?? trimmed;
+      const existing = findExistingCategory(nextCategories, formatted);
+      const canonical = existing ?? formatted;
 
       if (!existing) {
         nextCategories.push(canonical);
@@ -133,6 +170,7 @@ export function RecipesProvider({ children }) {
         categories,
         isLoading,
         addCategory,
+        deleteCategory,
         addRecipe,
         deleteRecipe,
       }}

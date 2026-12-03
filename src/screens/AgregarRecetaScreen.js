@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -10,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import CategoryDropdownModal from '../components/CategoryDropdownModal';
 import ScreenContainer from '../components/ScreenContainer';
 import ScreenHeader from '../components/ScreenHeader';
 import { useRecipes } from '../context/RecipesContext';
@@ -21,12 +24,12 @@ import {
 } from '../utils/recipeUtils';
 
 export default function AgregarRecetaScreen({ navigation, onPressBack, onSave }) {
-  const { categories, addCategory, addRecipe } = useRecipes();
+  const { categories, addCategory, deleteCategory, addRecipe } = useRecipes();
 
   const [nombre, setNombre] = useState('');
+  const [imageUri, setImageUri] = useState(null);
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
-  const [newCategoryText, setNewCategoryText] = useState('');
   const [ingredientes, setIngredientes] = useState('');
   const [preparacion, setPreparacion] = useState('');
   const [tiempo, setTiempo] = useState('');
@@ -41,6 +44,56 @@ export default function AgregarRecetaScreen({ navigation, onPressBack, onSave })
     navigation?.goBack();
   };
 
+  const handlePickFromLibrary = async () => {
+    setErrorMessage('');
+    try {
+      if (Platform.OS !== 'web') {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          setErrorMessage('Se necesita permiso para acceder a tu galería de fotos.');
+          return;
+        }
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.7,
+      });
+
+      if (!result.canceled && result.assets?.length > 0) {
+        setImageUri(result.assets[0].uri);
+      }
+    } catch {
+      setErrorMessage('No se pudo seleccionar la imagen.');
+    }
+  };
+
+  const handleTakePhoto = async () => {
+    setErrorMessage('');
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        setErrorMessage('Se necesita permiso para usar la cámara.');
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.7,
+      });
+
+      if (!result.canceled && result.assets?.length > 0) {
+        setImageUri(result.assets[0].uri);
+      }
+    } catch {
+      setErrorMessage('No se pudo tomar la foto.');
+    }
+  };
+
   const toggleCategory = (category) => {
     setErrorMessage('');
     setSelectedCategories((prev) =>
@@ -50,20 +103,22 @@ export default function AgregarRecetaScreen({ navigation, onPressBack, onSave })
     );
   };
 
-  const handleAddNewCategory = async () => {
-    const trimmed = newCategoryText.trim();
-    if (!trimmed) {
-      return;
-    }
-
-    const savedCategory = await addCategory(trimmed);
+  const handleCreateCategory = async (categoryName) => {
+    const savedCategory = await addCategory(categoryName);
     if (savedCategory) {
       setSelectedCategories((prev) =>
         prev.includes(savedCategory) ? prev : [...prev, savedCategory]
       );
-      setNewCategoryText('');
       setErrorMessage('');
     }
+  };
+
+  const handleDeleteCategory = async (categoryName) => {
+    await deleteCategory(categoryName);
+    const targetLower = categoryName.toLowerCase();
+    setSelectedCategories((prev) =>
+      prev.filter((item) => item.toLowerCase() !== targetLower)
+    );
   };
 
   const handleTimeChange = (text) => {
@@ -81,22 +136,8 @@ export default function AgregarRecetaScreen({ navigation, onPressBack, onSave })
     const parsedSteps = parseMultilineItems(preparacion);
     const durationMinutes = Number.parseInt(tiempo, 10);
 
-    let finalCategories = [...selectedCategories];
-    if (newCategoryText.trim()) {
-      const added = await addCategory(newCategoryText);
-      if (added && !finalCategories.includes(added)) {
-        finalCategories.push(added);
-      }
-      setSelectedCategories(finalCategories);
-      setNewCategoryText('');
-    }
-
     if (!trimmedTitle) {
       setErrorMessage('Ingresa el nombre de la receta.');
-      return;
-    }
-    if (finalCategories.length === 0) {
-      setErrorMessage('Agrega o selecciona al menos una categoría.');
       return;
     }
     if (parsedIngredients.length === 0) {
@@ -118,10 +159,11 @@ export default function AgregarRecetaScreen({ navigation, onPressBack, onSave })
     try {
       const createdRecipe = await addRecipe({
         title: trimmedTitle,
-        categories: finalCategories,
+        categories: selectedCategories,
         ingredients: parsedIngredients,
         steps: parsedSteps,
         duration: durationMinutes,
+        image: imageUri ? { uri: imageUri } : null,
       });
 
       onSave?.(createdRecipe);
@@ -138,7 +180,7 @@ export default function AgregarRecetaScreen({ navigation, onPressBack, onSave })
   const categoryLabel =
     selectedCategories.length > 0
       ? selectedCategories.join(', ')
-      : 'Selecciona o crea categorías';
+      : 'Selecciona o crea categorías (opcional)';
 
   const parsedPreviewMinutes = Number.parseInt(tiempo, 10);
   const showHoursPreview = !Number.isNaN(parsedPreviewMinutes) && parsedPreviewMinutes >= 60;
@@ -161,6 +203,76 @@ export default function AgregarRecetaScreen({ navigation, onPressBack, onSave })
           />
 
           <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Imagen (opcional)</Text>
+            {imageUri ? (
+              <View style={styles.imagePreviewCard}>
+                <Image
+                  source={{ uri: imageUri }}
+                  style={styles.imagePreview}
+                  resizeMode="cover"
+                />
+                <View style={styles.imageActionsRow}>
+                  <TouchableOpacity
+                    style={styles.imageActionButton}
+                    onPress={handlePickFromLibrary}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="images-outline" size={18} color={COLORS.primary} />
+                    <Text style={styles.imageActionText}>Cambiar</Text>
+                  </TouchableOpacity>
+                  {Platform.OS !== 'web' && (
+                    <TouchableOpacity
+                      style={styles.imageActionButton}
+                      onPress={handleTakePhoto}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="camera-outline" size={18} color={COLORS.primary} />
+                      <Text style={styles.imageActionText}>Cámara</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    style={[styles.imageActionButton, styles.removeImageButton]}
+                    onPress={() => setImageUri(null)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="trash-outline" size={18} color="#D32F2F" />
+                    <Text style={styles.removeImageText}>Quitar</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.imageEmptyCard}>
+                <Ionicons name="image-outline" size={34} color={COLORS.primary} />
+                <Text style={styles.imageEmptyTitle}>Agrega una foto del platillo</Text>
+                <View style={styles.imageButtonsRow}>
+                  <TouchableOpacity
+                    style={styles.pickImageButton}
+                    onPress={handlePickFromLibrary}
+                    activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel="Elegir imagen de la galería"
+                  >
+                    <Ionicons name="images-outline" size={18} color={COLORS.white} />
+                    <Text style={styles.pickImageButtonText}>Galería</Text>
+                  </TouchableOpacity>
+                  {Platform.OS !== 'web' && (
+                    <TouchableOpacity
+                      style={styles.pickImageButtonSecondary}
+                      onPress={handleTakePhoto}
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel="Tomar foto con cámara"
+                    >
+                      <Ionicons name="camera-outline" size={18} color={COLORS.primary} />
+                      <Text style={styles.pickImageButtonSecondaryText}>Cámara</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.fieldGroup}>
             <Text style={styles.label}>Nombre de la receta</Text>
             <TextInput
               style={styles.input}
@@ -175,10 +287,10 @@ export default function AgregarRecetaScreen({ navigation, onPressBack, onSave })
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Categoría</Text>
+            <Text style={styles.label}>Categoría (opcional)</Text>
             <TouchableOpacity
               style={styles.selectBox}
-              onPress={() => setCategoryMenuOpen((prev) => !prev)}
+              onPress={() => setCategoryMenuOpen(true)}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel="Seleccionar o crear categorías"
@@ -220,64 +332,6 @@ export default function AgregarRecetaScreen({ navigation, onPressBack, onSave })
                     />
                   </TouchableOpacity>
                 ))}
-              </View>
-            )}
-
-            {categoryMenuOpen && (
-              <View style={styles.dropdown}>
-                <View style={styles.newCategoryRow}>
-                  <TextInput
-                    style={styles.newCategoryInput}
-                    value={newCategoryText}
-                    onChangeText={setNewCategoryText}
-                    placeholder="Nueva categoría (ej. Postres)"
-                    placeholderTextColor={COLORS.placeholder}
-                    returnKeyType="done"
-                    onSubmitEditing={handleAddNewCategory}
-                  />
-                  <TouchableOpacity
-                    style={[
-                      styles.addCategoryButton,
-                      !newCategoryText.trim() && styles.addCategoryButtonDisabled,
-                    ]}
-                    onPress={handleAddNewCategory}
-                    disabled={!newCategoryText.trim()}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Agregar nueva categoría"
-                  >
-                    <Ionicons name="add" size={20} color={COLORS.white} />
-                    <Text style={styles.addCategoryButtonText}>Agregar</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {categories.length === 0 ? (
-                  <Text style={styles.emptyCategoriesHint}>
-                    Aún no hay categorías guardadas. Escribe la primera arriba y
-                    toca Agregar.
-                  </Text>
-                ) : (
-                  <View style={styles.savedCategoriesList}>
-                    {categories.map((category) => {
-                      const isSelected = selectedCategories.includes(category);
-                      return (
-                        <TouchableOpacity
-                          key={category}
-                          style={styles.dropdownItem}
-                          onPress={() => toggleCategory(category)}
-                          activeOpacity={0.7}
-                        >
-                          <Text style={styles.dropdownItemText}>{category}</Text>
-                          <Ionicons
-                            name={isSelected ? 'checkbox' : 'square-outline'}
-                            size={22}
-                            color={COLORS.primary}
-                          />
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                )}
               </View>
             )}
           </View>
@@ -353,6 +407,19 @@ export default function AgregarRecetaScreen({ navigation, onPressBack, onSave })
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <CategoryDropdownModal
+        visible={categoryMenuOpen}
+        onClose={() => setCategoryMenuOpen(false)}
+        categories={categories}
+        selectedCategories={selectedCategories}
+        onToggleCategory={toggleCategory}
+        allowCreate
+        onCreateCategory={handleCreateCategory}
+        allowDelete
+        onDeleteCategory={handleDeleteCategory}
+        title="Categorías"
+      />
     </ScreenContainer>
   );
 }
@@ -374,6 +441,103 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.textPrimary,
     marginBottom: 8,
+  },
+  imageEmptyCard: {
+    backgroundColor: COLORS.inputBackground,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: COLORS.border,
+    borderRadius: RADII.md,
+    paddingVertical: 18,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  imageEmptyTitle: {
+    marginTop: 6,
+    marginBottom: 12,
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  imageButtonsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  pickImageButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    borderRadius: RADII.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  pickImageButtonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '700',
+    marginLeft: 6,
+  },
+  pickImageButtonSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: RADII.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  pickImageButtonSecondaryText: {
+    color: COLORS.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    marginLeft: 6,
+  },
+  imagePreviewCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.md,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: COLORS.divider,
+    ...SHADOWS.card,
+  },
+  imagePreview: {
+    width: '100%',
+    height: 170,
+    borderRadius: RADII.sm,
+    backgroundColor: COLORS.divider,
+  },
+  imageActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 10,
+    gap: 8,
+  },
+  imageActionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.inputBackground,
+    borderWidth: 1,
+    borderColor: COLORS.divider,
+    borderRadius: RADII.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  imageActionText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.primary,
+    marginLeft: 5,
+  },
+  removeImageButton: {
+    backgroundColor: '#FDECEC',
+    borderColor: '#F7C6C6',
+  },
+  removeImageText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#D32F2F',
+    marginLeft: 5,
   },
   input: {
     backgroundColor: COLORS.inputBackground,
@@ -439,72 +603,6 @@ const styles = StyleSheet.create({
   },
   chipRemoveIcon: {
     marginLeft: 6,
-  },
-  dropdown: {
-    marginTop: 8,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.divider,
-    borderRadius: RADII.md,
-    padding: 12,
-    ...SHADOWS.card,
-  },
-  newCategoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  newCategoryInput: {
-    flex: 1,
-    backgroundColor: COLORS.inputBackground,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADII.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 15,
-    color: COLORS.textPrimary,
-    marginRight: 8,
-  },
-  addCategoryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.primary,
-    borderRadius: RADII.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  addCategoryButtonDisabled: {
-    opacity: 0.45,
-  },
-  addCategoryButtonText: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '700',
-    marginLeft: 4,
-  },
-  emptyCategoriesHint: {
-    fontSize: 13.5,
-    lineHeight: 19,
-    color: COLORS.textMuted,
-    paddingVertical: 6,
-  },
-  savedCategoriesList: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.divider,
-    paddingTop: 4,
-  },
-  dropdownItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-  },
-  dropdownItemText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
   },
   durationPreview: {
     marginTop: 6,

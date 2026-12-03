@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import CategoryDropdownModal from '../components/CategoryDropdownModal';
 import CategoryPill from '../components/CategoryPill';
 import RecipeCard from '../components/RecipeCard';
 import ScreenContainer from '../components/ScreenContainer';
@@ -34,6 +35,11 @@ export default function RecetasScreen({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState(
     initialSelectedCategories
+  );
+
+  const activeSelectedCategories = useMemo(
+    () => selectedCategories.filter((cat) => availableCategories.includes(cat)),
+    [selectedCategories, availableCategories]
   );
 
   const handlePressBack = () => {
@@ -72,8 +78,8 @@ export default function RecetasScreen({
         : [];
 
       const matchesCategory =
-        selectedCategories.length === 0 ||
-        selectedCategories.some((cat) => recipeCategories.includes(cat));
+        activeSelectedCategories.length === 0 ||
+        activeSelectedCategories.some((cat) => recipeCategories.includes(cat));
 
       if (!matchesCategory) {
         return false;
@@ -93,7 +99,7 @@ export default function RecetasScreen({
 
       return inTitle || inCategories || inIngredients;
     });
-  }, [recipes, searchQuery, selectedCategories]);
+  }, [recipes, searchQuery, activeSelectedCategories]);
 
   return (
     <ScreenContainer>
@@ -121,7 +127,7 @@ export default function RecetasScreen({
         <View style={styles.filterRow}>
           <TouchableOpacity
             style={styles.categoriesButton}
-            onPress={() => setDropdownOpen((prev) => !prev)}
+            onPress={() => setDropdownOpen(true)}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Filtrar por categorías"
@@ -136,7 +142,7 @@ export default function RecetasScreen({
           </TouchableOpacity>
 
           <View style={styles.chipsWrap}>
-            {selectedCategories.map((category) => (
+            {activeSelectedCategories.map((category) => (
               <CategoryPill
                 key={category}
                 label={category}
@@ -146,35 +152,6 @@ export default function RecetasScreen({
             ))}
           </View>
         </View>
-
-        {dropdownOpen && (
-          <View style={styles.dropdownMenu}>
-            {availableCategories.length === 0 ? (
-              <Text style={styles.emptyDropdownText}>
-                No hay categorías guardadas aún. Crea una al agregar una receta.
-              </Text>
-            ) : (
-              availableCategories.map((category) => {
-                const isSelected = selectedCategories.includes(category);
-                return (
-                  <TouchableOpacity
-                    key={category}
-                    style={styles.dropdownOption}
-                    onPress={() => toggleCategory(category)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.dropdownOptionText}>{category}</Text>
-                    <Ionicons
-                      name={isSelected ? 'checkbox' : 'square-outline'}
-                      size={20}
-                      color={COLORS.primary}
-                    />
-                  </TouchableOpacity>
-                );
-              })
-            )}
-          </View>
-        )}
 
         {filteredRecipes.length === 0 ? (
           <View style={styles.emptyCard}>
@@ -200,6 +177,15 @@ export default function RecetasScreen({
           ))
         )}
       </ScrollView>
+
+      <CategoryDropdownModal
+        visible={dropdownOpen}
+        onClose={() => setDropdownOpen(false)}
+        categories={availableCategories}
+        selectedCategories={activeSelectedCategories}
+        onToggleCategory={toggleCategory}
+        title="Filtrar por categorías"
+      />
     </ScreenContainer>
   );
 }
@@ -244,33 +230,6 @@ const styles = StyleSheet.create({
   chipSpacing: {
     marginRight: 8,
     marginBottom: 6,
-  },
-  dropdownMenu: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: COLORS.divider,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    marginBottom: 16,
-    ...SHADOWS.card,
-  },
-  emptyDropdownText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: COLORS.textMuted,
-    paddingVertical: 8,
-  },
-  dropdownOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-  },
-  dropdownOptionText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
   },
   emptyCard: {
     backgroundColor: COLORS.surface,

@@ -2,6 +2,7 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenContainer from '../components/ScreenContainer';
 import ScreenHeader from '../components/ScreenHeader';
+import { useRecipes } from '../context/RecipesContext';
 import { COLORS, RADII, SHADOWS } from '../theme/colors';
 import { formatDuration } from '../utils/recipeUtils';
 
@@ -11,7 +12,11 @@ export default function DetalleRecetaScreen({
   recipe,
   onPressBack,
 }) {
-  const currentRecipe = route?.params?.recipe ?? recipe;
+  const { recipes } = useRecipes();
+  const paramRecipe = route?.params?.recipe ?? recipe;
+  const currentRecipe =
+    (paramRecipe?.id && recipes.find((item) => item.id === paramRecipe.id)) ||
+    paramRecipe;
   const categories = Array.isArray(currentRecipe?.categories)
     ? currentRecipe.categories
     : [];
@@ -66,7 +71,7 @@ export default function DetalleRecetaScreen({
             <Text style={styles.recipeTitle}>{currentRecipe.title}</Text>
             <Text style={styles.recipeMeta}>
               {formatDuration(currentRecipe.duration)}
-              {categories.length > 0 ? ` • ${categories.join(' • ')}` : ''}
+              {` • ${categories.length > 0 ? categories.join(' • ') : 'sin categoria'}`}
             </Text>
 
             <View style={styles.sectionCard}>

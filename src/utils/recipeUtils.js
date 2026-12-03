@@ -51,3 +51,35 @@ export function parseMultilineItems(text) {
 export function sanitizeMinutesInput(value) {
   return String(value ?? '').replace(/[^0-9]/g, '');
 }
+
+/**
+ * Normalizes a category name to sentence case (first letter uppercase, rest lowercase).
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+export function formatCategoryName(value) {
+  const cleaned = String(value ?? '').trim().replace(/\s+/g, ' ');
+  if (!cleaned) {
+    return '';
+  }
+
+  return (
+    cleaned.charAt(0).toLocaleUpperCase('es') +
+    cleaned.slice(1).toLocaleLowerCase('es')
+  );
+}
+
+/**
+ * Normalizes text for accent- and case-insensitive search filtering.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+export function normalizeSearchText(value) {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
