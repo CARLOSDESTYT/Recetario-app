@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  Keyboard,
   ScrollView,
   StyleSheet,
   Text,
@@ -7,27 +8,38 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import CategoryDropdownModal from '../components/CategoryDropdownModal';
 import CategoryPill from '../components/CategoryPill';
 import RecipeCard from '../components/RecipeCard';
 import ScreenContainer from '../components/ScreenContainer';
 import ScreenHeader from '../components/ScreenHeader';
 import SearchBar from '../components/SearchBar';
-import { CATEGORIES, SEARCH_PLACEHOLDER_RECIPES } from '../data/recipes';
+import { useRecipes } from '../context/RecipesContext';
 import { COLORS, RADII, SHADOWS } from '../theme/colors';
 
 export default function RecetasScreen({
   navigation,
   route,
-  recipes = SEARCH_PLACEHOLDER_RECIPES,
-  initialSelectedCategories = ['Comida', 'Postre'],
+  recipes: recipesProp,
+  categories: categoriesProp,
+  initialSelectedCategories = [],
   onPressBack,
   onPressRecipe,
   onPressSearch,
 }) {
+  const { recipes: storedRecipes, categories: storedCategories } = useRecipes();
+  const recipes = recipesProp ?? storedRecipes;
+  const availableCategories = categoriesProp ?? storedCategories;
+
   const [searchQuery, setSearchQuery] = useState(route?.params?.query ?? '');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState(
     initialSelectedCategories
+  );
+
+  const activeSelectedCategories = useMemo(
+    () => selectedCategories.filter((cat) => availableCategories.includes(cat)),
+    [selectedCategories, availableCategories]
   );
 
   const handlePressBack = () => {
@@ -54,10 +66,46 @@ export default function RecetasScreen({
     );
   };
 
+  const filteredRecipes = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return recipes.filter((recipe) => {
+      const recipeCategories = Array.isArray(recipe.categories)
+        ? recipe.categories
+        : [];
+      const recipeIngredients = Array.isArray(recipe.ingredients)
+        ? recipe.ingredients
+        : [];
+
+      const matchesCategory =
+        activeSelectedCategories.length === 0 ||
+        activeSelectedCategories.some((cat) => recipeCategories.includes(cat));
+
+      if (!matchesCategory) {
+        return false;
+      }
+
+      if (!query) {
+        return true;
+      }
+
+      const inTitle = String(recipe.title ?? '').toLowerCase().includes(query);
+      const inCategories = recipeCategories.some((cat) =>
+        cat.toLowerCase().includes(query)
+      );
+      const inIngredients = recipeIngredients.some((ing) =>
+        ing.toLowerCase().includes(query)
+      );
+
+      return inTitle || inCategories || inIngredients;
+    });
+  }, [recipes, searchQuery, activeSelectedCategories]);
+
   return (
     <ScreenContainer>
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}
       >
         <ScreenHeader
@@ -69,14 +117,17 @@ export default function RecetasScreen({
         <SearchBar
           value={searchQuery}
           onChangeText={setSearchQuery}
-          onPressSearch={() => onPressSearch?.(searchQuery)}
+          onPressSearch={() => {
+            Keyboard.dismiss();
+            onPressSearch?.(searchQuery);
+          }}
           style={styles.searchBar}
         />
 
         <View style={styles.filterRow}>
           <TouchableOpacity
             style={styles.categoriesButton}
-            onPress={() => setDropdownOpen((prev) => !prev)}
+            onPress={() => setDropdownOpen(true)}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Filtrar por categorías"
@@ -91,7 +142,7 @@ export default function RecetasScreen({
           </TouchableOpacity>
 
           <View style={styles.chipsWrap}>
-            {selectedCategories.map((category) => (
+            {activeSelectedCategories.map((category) => (
               <CategoryPill
                 key={category}
                 label={category}
@@ -102,37 +153,39 @@ export default function RecetasScreen({
           </View>
         </View>
 
-        {dropdownOpen && (
-          <View style={styles.dropdownMenu}>
-            {CATEGORIES.map((category) => {
-              const isSelected = selectedCategories.includes(category);
-              return (
-                <TouchableOpacity
-                  key={category}
-                  style={styles.dropdownOption}
-                  onPress={() => toggleCategory(category)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.dropdownOptionText}>{category}</Text>
-                  <Ionicons
-                    name={isSelected ? 'checkbox' : 'square-outline'}
-                    size={20}
-                    color={COLORS.primary}
-                  />
-                </TouchableOpacity>
-              );
-            })}
+        {filteredRecipes.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Ionicons name="search-outline" size={36} color={COLORS.primary} />
+            <Text style={styles.emptyTitle}>
+              {recipes.length === 0
+                ? 'Aún no tienes recetas guardadas'
+                : 'No se encontraron recetas'}
+            </Text>
+            <Text style={styles.emptySubtitle}>
+              {recipes.length === 0
+                ? 'Regresa al inicio y toca el botón + para agregar tu primera receta.'
+                : 'Prueba con otro término de búsqueda o cambia las categorías seleccionadas.'}
+            </Text>
           </View>
+        ) : (
+          filteredRecipes.map((recipe) => (
+            <RecipeCard
+              key={recipe.id}
+              recipe={recipe}
+              onPress={handlePressRecipe}
+            />
+          ))
         )}
-
-        {recipes.map((recipe) => (
-          <RecipeCard
-            key={recipe.id}
-            recipe={recipe}
-            onPress={handlePressRecipe}
-          />
-        ))}
       </ScrollView>
+
+      <CategoryDropdownModal
+        visible={dropdownOpen}
+        onClose={() => setDropdownOpen(false)}
+        categories={availableCategories}
+        selectedCategories={activeSelectedCategories}
+        onToggleCategory={toggleCategory}
+        title="Filtrar por categorías"
+      />
     </ScreenContainer>
   );
 }
@@ -178,25 +231,26 @@ const styles = StyleSheet.create({
     marginRight: 8,
     marginBottom: 6,
   },
-  dropdownMenu: {
+  emptyCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: COLORS.divider,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    marginBottom: 16,
+    borderRadius: RADII.lg,
+    paddingVertical: 28,
+    paddingHorizontal: 20,
+    alignItems: 'center',
     ...SHADOWS.card,
   },
-  dropdownOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-  },
-  dropdownOptionText: {
-    fontSize: 15,
-    fontWeight: '600',
+  emptyTitle: {
+    marginTop: 10,
+    fontSize: 18,
+    fontWeight: '800',
     color: COLORS.textPrimary,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    marginTop: 6,
+    fontSize: 14,
+    lineHeight: 20,
+    color: COLORS.textMuted,
+    textAlign: 'center',
   },
 });

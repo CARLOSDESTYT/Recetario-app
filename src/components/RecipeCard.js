@@ -1,11 +1,13 @@
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADII, SHADOWS } from '../theme/colors';
+import { formatDuration } from '../utils/recipeUtils';
 
 export default function RecipeCard({ recipe, onPress }) {
-  const categoriesLabel = Array.isArray(recipe.categories)
-    ? recipe.categories.join(', ')
-    : '';
+  const categoriesLabel =
+    Array.isArray(recipe.categories) && recipe.categories.length > 0
+      ? recipe.categories.join(', ')
+      : 'sin categoria';
 
   return (
     <TouchableOpacity
@@ -28,7 +30,7 @@ export default function RecipeCard({ recipe, onPress }) {
           {recipe.title}
         </Text>
         <View style={styles.metaRow}>
-          <Text style={styles.metaText}>{recipe.duration} min</Text>
+          <Text style={styles.metaText}>{formatDuration(recipe.duration)}</Text>
           <View style={styles.dot} />
           <Text style={styles.metaTextCategory} numberOfLines={1}>
             {categoriesLabel}
