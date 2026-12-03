@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   ScrollView,
   StyleSheet,
@@ -12,16 +13,20 @@ import ProjectInfoModal from '../components/ProjectInfoModal';
 import RecipeCard from '../components/RecipeCard';
 import ScreenContainer from '../components/ScreenContainer';
 import SearchBar from '../components/SearchBar';
-import { BEAR_CHEF_IMAGE, SAMPLE_RECIPES } from '../data/recipes';
+import { useRecipes } from '../context/RecipesContext';
+import { BEAR_CHEF_IMAGE } from '../data/recipes';
 import { COLORS, RADII, SHADOWS } from '../theme/colors';
 
 export default function InicioScreen({
   navigation,
-  recipes = SAMPLE_RECIPES,
+  recipes: recipesProp,
   onPressRecipe,
   onPressAdd,
   onPressSearch,
 }) {
+  const { recipes: storedRecipes, isLoading } = useRecipes();
+  const recipes = recipesProp ?? storedRecipes;
+
   const [searchQuery, setSearchQuery] = useState('');
   const [infoVisible, setInfoVisible] = useState(false);
 
@@ -92,13 +97,27 @@ export default function InicioScreen({
 
           <Text style={styles.sectionTitle}>Mis Recetas</Text>
 
-          {recipes.map((recipe) => (
-            <RecipeCard
-              key={recipe.id}
-              recipe={recipe}
-              onPress={handlePressRecipe}
-            />
-          ))}
+          {isLoading ? (
+            <View style={styles.emptyCard}>
+              <ActivityIndicator size="small" color={COLORS.primary} />
+            </View>
+          ) : recipes.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Ionicons name="book-outline" size={40} color={COLORS.primary} />
+              <Text style={styles.emptyTitle}>Tu recetario está vacío</Text>
+              <Text style={styles.emptySubtitle}>
+                Toca el botón + para agregar tu primera receta personal.
+              </Text>
+            </View>
+          ) : (
+            recipes.map((recipe) => (
+              <RecipeCard
+                key={recipe.id}
+                recipe={recipe}
+                onPress={handlePressRecipe}
+              />
+            ))
+          )}
         </ScrollView>
 
         <TouchableOpacity
@@ -173,6 +192,28 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.textPrimary,
     marginBottom: 14,
+  },
+  emptyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    paddingVertical: 28,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    ...SHADOWS.card,
+  },
+  emptyTitle: {
+    marginTop: 10,
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    marginTop: 6,
+    fontSize: 14,
+    lineHeight: 20,
+    color: COLORS.textMuted,
+    textAlign: 'center',
   },
   fab: {
     position: 'absolute',

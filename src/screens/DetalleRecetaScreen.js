@@ -2,13 +2,13 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenContainer from '../components/ScreenContainer';
 import ScreenHeader from '../components/ScreenHeader';
-import { SAMPLE_RECIPES } from '../data/recipes';
 import { COLORS, RADII, SHADOWS } from '../theme/colors';
+import { formatDuration } from '../utils/recipeUtils';
 
 export default function DetalleRecetaScreen({
   navigation,
   route,
-  recipe = SAMPLE_RECIPES[1],
+  recipe,
   onPressBack,
 }) {
   const currentRecipe = route?.params?.recipe ?? recipe;
@@ -43,45 +43,53 @@ export default function DetalleRecetaScreen({
           onPressBack={handlePressBack}
         />
 
-        <View style={styles.heroImageWrapper}>
-          {currentRecipe?.image ? (
-            <Image
-              source={currentRecipe.image}
-              style={styles.heroImage}
-              resizeMode="cover"
-            />
-          ) : (
-            <View style={styles.heroPlaceholder}>
-              <Ionicons name="restaurant-outline" size={48} color={COLORS.primary} />
+        {!currentRecipe ? (
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>Receta no encontrada</Text>
+          </View>
+        ) : (
+          <>
+            <View style={styles.heroImageWrapper}>
+              {currentRecipe.image ? (
+                <Image
+                  source={currentRecipe.image}
+                  style={styles.heroImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={styles.heroPlaceholder}>
+                  <Ionicons name="restaurant-outline" size={48} color={COLORS.primary} />
+                </View>
+              )}
             </View>
-          )}
-        </View>
 
-        <Text style={styles.recipeTitle}>{currentRecipe?.title}</Text>
-        <Text style={styles.recipeMeta}>
-          {currentRecipe?.duration} min
-          {categories.length > 0 ? ` • ${categories.join(' • ')}` : ''}
-        </Text>
+            <Text style={styles.recipeTitle}>{currentRecipe.title}</Text>
+            <Text style={styles.recipeMeta}>
+              {formatDuration(currentRecipe.duration)}
+              {categories.length > 0 ? ` • ${categories.join(' • ')}` : ''}
+            </Text>
 
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Ingredientes</Text>
-          {ingredients.map((item, index) => (
-            <View key={`${item}-${index}`} style={styles.bulletRow}>
-              <Text style={styles.bullet}>•</Text>
-              <Text style={styles.bulletText}>{item}</Text>
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>Ingredientes</Text>
+              {ingredients.map((item, index) => (
+                <View key={`${item}-${index}`} style={styles.bulletRow}>
+                  <Text style={styles.bullet}>•</Text>
+                  <Text style={styles.bulletText}>{item}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
 
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Preparación</Text>
-          {steps.map((step, index) => (
-            <View key={`${step}-${index}`} style={styles.bulletRow}>
-              <Text style={styles.bullet}>•</Text>
-              <Text style={styles.bulletText}>{step}</Text>
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>Preparación</Text>
+              {steps.map((step, index) => (
+                <View key={`${step}-${index}`} style={styles.bulletRow}>
+                  <Text style={styles.bullet}>•</Text>
+                  <Text style={styles.bulletText}>{step}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          </>
+        )}
       </ScrollView>
     </ScreenContainer>
   );
