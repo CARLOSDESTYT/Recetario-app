@@ -103,11 +103,8 @@ export function RecipesProvider({ children }) {
     ]);
   }, []);
 
-  const addRecipe = useCallback(async (recipeData) => {
-    const rawCategories = Array.isArray(recipeData.categories)
-      ? recipeData.categories
-      : [];
-
+  const resolveAndPersistCategories = useCallback(async (rawList) => {
+    const rawCategories = Array.isArray(rawList) ? rawList : [];
     const resolvedCategories = [];
     let nextCategories = [...categoriesRef.current];
     let categoriesChanged = false;
@@ -137,6 +134,12 @@ export function RecipesProvider({ children }) {
       await saveCategories(nextCategories);
     }
 
+    return resolvedCategories;
+  }, []);
+
+  const addRecipe = useCallback(async (recipeData) => {
+    const resolvedCategories = await resolveAndPersistCategories(recipeData.categories);
+
     const newRecipe = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       title: String(recipeData.title ?? '').trim(),
@@ -154,7 +157,37 @@ export function RecipesProvider({ children }) {
     await saveRecipes(nextRecipes);
 
     return newRecipe;
-  }, []);
+  }, [resolveAndPersistCategories]);
+
+  const updateRecipe = useCallback(async (recipeId, recipeData) => {
+    const existingIndex = recipesRef.current.findIndex((item) => item.id === recipeId);
+    if (existingIndex === -1) {
+      return null;
+    }
+
+    const resolvedCategories = await resolveAndPersistCategories(recipeData.categories);
+    const existingRecipe = recipesRef.current[existingIndex];
+
+    const updatedRecipe = {
+      ...existingRecipe,
+      title: String(recipeData.title ?? '').trim(),
+      duration: Number.parseInt(String(recipeData.duration), 10) || 0,
+      categories: resolvedCategories,
+      ingredients: Array.isArray(recipeData.ingredients) ? recipeData.ingredients : [],
+      steps: Array.isArray(recipeData.steps) ? recipeData.steps : [],
+      image: recipeData.image ?? null,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const nextRecipes = recipesRef.current.map((item) =>
+      item.id === recipeId ? updatedRecipe : item
+    );
+    recipesRef.current = nextRecipes;
+    setRecipes(nextRecipes);
+    await saveRecipes(nextRecipes);
+
+    return updatedRecipe;
+  }, [resolveAndPersistCategories]);
 
   const deleteRecipe = useCallback(async (recipeId) => {
     const nextRecipes = recipesRef.current.filter((item) => item.id !== recipeId);
@@ -172,6 +205,7 @@ export function RecipesProvider({ children }) {
         addCategory,
         deleteCategory,
         addRecipe,
+        updateRecipe,
         deleteRecipe,
       }}
     >

@@ -1,4 +1,4 @@
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenContainer from '../components/ScreenContainer';
 import ScreenHeader from '../components/ScreenHeader';
@@ -11,6 +11,7 @@ export default function DetalleRecetaScreen({
   route,
   recipe,
   onPressBack,
+  onPressEdit,
 }) {
   const { recipes } = useRecipes();
   const paramRecipe = route?.params?.recipe ?? recipe;
@@ -35,76 +36,104 @@ export default function DetalleRecetaScreen({
     navigation?.goBack();
   };
 
+  const handlePressEdit = () => {
+    if (!currentRecipe) {
+      return;
+    }
+    if (onPressEdit) {
+      onPressEdit(currentRecipe);
+      return;
+    }
+    navigation?.navigate('EditarReceta', { recipe: currentRecipe });
+  };
+
   return (
     <ScreenContainer>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <ScreenHeader
-          variant="inline"
-          centered
-          title="Detalle"
-          onPressBack={handlePressBack}
-        />
+      <View style={styles.root}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <ScreenHeader
+            variant="inline"
+            centered
+            title="Detalle"
+            onPressBack={handlePressBack}
+          />
 
-        {!currentRecipe ? (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Receta no encontrada</Text>
-          </View>
-        ) : (
-          <>
-            <View style={styles.heroImageWrapper}>
-              {currentRecipe.image ? (
-                <Image
-                  source={currentRecipe.image}
-                  style={styles.heroImage}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={styles.heroPlaceholder}>
-                  <Ionicons name="restaurant-outline" size={48} color={COLORS.primary} />
-                </View>
-              )}
-            </View>
-
-            <Text style={styles.recipeTitle}>{currentRecipe.title}</Text>
-            <Text style={styles.recipeMeta}>
-              {formatDuration(currentRecipe.duration)}
-              {` • ${categories.length > 0 ? categories.join(' • ') : 'sin categoria'}`}
-            </Text>
-
+          {!currentRecipe ? (
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>Ingredientes</Text>
-              {ingredients.map((item, index) => (
-                <View key={`${item}-${index}`} style={styles.bulletRow}>
-                  <Text style={styles.bullet}>•</Text>
-                  <Text style={styles.bulletText}>{item}</Text>
-                </View>
-              ))}
+              <Text style={styles.sectionTitle}>Receta no encontrada</Text>
             </View>
+          ) : (
+            <>
+              <View style={styles.heroImageWrapper}>
+                {currentRecipe.image ? (
+                  <Image
+                    source={currentRecipe.image}
+                    style={styles.heroImage}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={styles.heroPlaceholder}>
+                    <Ionicons name="restaurant-outline" size={48} color={COLORS.primary} />
+                  </View>
+                )}
+              </View>
 
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>Preparación</Text>
-              {steps.map((step, index) => (
-                <View key={`${step}-${index}`} style={styles.bulletRow}>
-                  <Text style={styles.bullet}>•</Text>
-                  <Text style={styles.bulletText}>{step}</Text>
-                </View>
-              ))}
-            </View>
-          </>
+              <Text style={styles.recipeTitle}>{currentRecipe.title}</Text>
+              <Text style={styles.recipeMeta}>
+                {formatDuration(currentRecipe.duration)}
+                {` • ${categories.length > 0 ? categories.join(' • ') : 'sin categoria'}`}
+              </Text>
+
+              <View style={styles.sectionCard}>
+                <Text style={styles.sectionTitle}>Ingredientes</Text>
+                {ingredients.map((item, index) => (
+                  <View key={`${item}-${index}`} style={styles.bulletRow}>
+                    <Text style={styles.bullet}>•</Text>
+                    <Text style={styles.bulletText}>{item}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.sectionCard}>
+                <Text style={styles.sectionTitle}>Preparación</Text>
+                {steps.map((step, index) => (
+                  <View key={`${step}-${index}`} style={styles.bulletRow}>
+                    <Text style={styles.bullet}>•</Text>
+                    <Text style={styles.bulletText}>{step}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+        </ScrollView>
+
+        {!!currentRecipe && (
+          <TouchableOpacity
+            style={styles.fab}
+            onPress={handlePressEdit}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Editar receta"
+          >
+            <Ionicons name="create-outline" size={34} color={COLORS.white} />
+          </TouchableOpacity>
         )}
-      </ScrollView>
+      </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 32,
+    paddingBottom: 104,
   },
   heroImageWrapper: {
     borderRadius: RADII.lg + 2,
@@ -168,5 +197,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     color: COLORS.textPrimary,
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 24,
+    width: 64,
+    height: 64,
+    borderRadius: 16,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...SHADOWS.fab,
   },
 });
