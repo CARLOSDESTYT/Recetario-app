@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ProjectInfoModal from '../components/ProjectInfoModal';
 import RecipeCard from '../components/RecipeCard';
 import ScreenContainer from '../components/ScreenContainer';
@@ -26,8 +27,9 @@ export default function InicioScreen({
 }) {
   const { recipes: storedRecipes, isLoading } = useRecipes();
   const recipes = recipesProp ?? storedRecipes;
+  const insets = useSafeAreaInsets();
+  const fabBottom = Math.max(insets.bottom, 48) + 20;
 
-  const [searchQuery, setSearchQuery] = useState('');
   const [infoVisible, setInfoVisible] = useState(false);
 
   const handlePressRecipe = (recipe) => {
@@ -48,10 +50,10 @@ export default function InicioScreen({
 
   const handlePressSearch = () => {
     if (onPressSearch) {
-      onPressSearch(searchQuery);
+      onPressSearch();
       return;
     }
-    navigation?.navigate('Recetas', { query: searchQuery });
+    navigation?.navigate('Recetas');
   };
 
   return (
@@ -59,7 +61,10 @@ export default function InicioScreen({
       <View style={styles.root}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: fabBottom + 84 },
+          ]}
         >
           <View style={styles.headerRow}>
             <Text style={styles.appTitle}>Mi Recetario</Text>
@@ -78,9 +83,7 @@ export default function InicioScreen({
           </View>
 
           <SearchBar
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onPressSearch={handlePressSearch}
+            onPress={handlePressSearch}
             style={styles.searchBar}
           />
 
@@ -88,10 +91,17 @@ export default function InicioScreen({
             <Image
               source={BEAR_CHEF_IMAGE}
               style={styles.heroImage}
-              resizeMode="cover"
+              resizeMode="contain"
             />
             <View style={styles.heroTextContainer}>
-              <Text style={styles.heroTitle}>{'¿Qué cocino\nhoy?'}</Text>
+              <Text
+                style={styles.heroTitle}
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.15}
+              >
+                {'¿Qué cocino\nhoy?'}
+              </Text>
             </View>
           </View>
 
@@ -121,7 +131,7 @@ export default function InicioScreen({
         </ScrollView>
 
         <TouchableOpacity
-          style={styles.fab}
+          style={[styles.fab, { bottom: fabBottom }]}
           onPress={handlePressAdd}
           activeOpacity={0.85}
           accessibilityRole="button"
@@ -166,26 +176,33 @@ const styles = StyleSheet.create({
   heroCard: {
     height: 136,
     borderRadius: RADII.lg,
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#BA4A1C',
     overflow: 'hidden',
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: 22,
     ...SHADOWS.card,
   },
   heroImage: {
-    ...StyleSheet.absoluteFillObject,
-    width: '100%',
-    height: '100%',
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    width: 244,
+    height: 136,
   },
   heroTextContainer: {
-    paddingHorizontal: 20,
-    maxWidth: '56%',
+    zIndex: 2,
+    paddingLeft: 20,
+    paddingRight: 12,
+    maxWidth: '58%',
+    justifyContent: 'center',
   },
   heroTitle: {
-    fontSize: 27,
-    lineHeight: 33,
+    fontSize: 26,
+    lineHeight: 32,
     fontWeight: '800',
     color: COLORS.white,
+    includeFontPadding: false,
   },
   sectionTitle: {
     fontSize: 25,

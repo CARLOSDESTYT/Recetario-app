@@ -110,7 +110,7 @@ export default function RecetasScreen({
       >
         <ScreenHeader
           variant="stacked"
-          title="Resultados de búsqueda:"
+          title="Buscar receta:"
           onPressBack={handlePressBack}
         />
 

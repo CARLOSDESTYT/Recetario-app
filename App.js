@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RecipesProvider } from './src/context/RecipesContext';
 import AgregarRecetaScreen from './src/screens/AgregarRecetaScreen';
 import DetalleRecetaScreen from './src/screens/DetalleRecetaScreen';
+import EditarRecetaScreen from './src/screens/EditarRecetaScreen';
 import InicioScreen from './src/screens/InicioScreen';
 import RecetasScreen from './src/screens/RecetasScreen';
 import { COLORS } from './src/theme/colors';
@@ -28,6 +29,7 @@ export default function App() {
             <Stack.Screen name="Recetas" component={RecetasScreen} />
             <Stack.Screen name="AgregarReceta" component={AgregarRecetaScreen} />
             <Stack.Screen name="DetalleReceta" component={DetalleRecetaScreen} />
+            <Stack.Screen name="EditarReceta" component={EditarRecetaScreen} />
           </Stack.Navigator>
         </NavigationContainer>
       </RecipesProvider>

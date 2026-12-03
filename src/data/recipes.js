@@ -3,12 +3,12 @@ export const BEAR_CHEF_IMAGE = require('../../assets/bear-chef.jpg');
 export const PROJECT_INFO = {
   appName: 'Mi Recetario',
   subject: 'Desarrollo de Aplicaciones Web en la Nube y Móviles',
-  professor: 'Por asignar (editar en src/data/recipes.js)',
+  professor: 'Zeus Emanuel Gutierrez Cobian',
   calendar: '2026-B',
   members: [
-    'Integrante 1 — Líder técnico / Repositorio',
-    'Integrante 2 — Frontend / Pantallas',
-    'Integrante 3 — Funcionalidad / Lógica',
-    'Integrante 4 — UI, README y Evidencias',
+    'Diego Maximiliano Llamas Guerrero',
+    'Carlos Emanuel Plascencia Gonzalez',
+    'Valeria Lizzeth Pérez Molgado',
+    'Juan Pablo Ramirez Baltierra',
   ],
 };
