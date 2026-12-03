@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CategoryDropdownModal from './CategoryDropdownModal';
 import ScreenContainer from './ScreenContainer';
 import ScreenHeader from './ScreenHeader';
@@ -45,6 +47,7 @@ export default function RecipeFormScreen({
   isDeleting = false,
 }) {
   const { categories, addCategory, deleteCategory } = useRecipes();
+  const insets = useSafeAreaInsets();
 
   const [nombre, setNombre] = useState(initialRecipe?.title ?? '');
   const [image, setImage] = useState(() => normalizeImageSource(initialRecipe?.image));
@@ -64,7 +67,96 @@ export default function RecipeFormScreen({
   const [errorMessage, setErrorMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
+  const [focusedField, setFocusedField] = useState(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [containerHeight, setContainerHeight] = useState(0);
+  const [maxContainerHeight, setMaxContainerHeight] = useState(0);
+
+  const scrollViewRef = useRef(null);
+  const fieldLayoutsRef = useRef({});
+  const ingredientesInputRef = useRef(null);
+
   const isBusy = isSaving || isDeleting;
+  const isAndroid = Platform.OS === 'android';
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      return undefined;
+    }
+
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+      setFocusedField(null);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const shrunkAmount = Math.max(0, maxContainerHeight - containerHeight);
+  const androidKeyboardPadding = isAndroid
+    ? Math.max(0, keyboardHeight - shrunkAmount)
+    : 0;
+  const visibleViewportHeight = Math.max(
+    180,
+    containerHeight - androidKeyboardPadding
+  );
+
+  const scrollToField = useCallback(
+    (fieldKey) => {
+      const layout = fieldLayoutsRef.current[fieldKey];
+      if (!layout || !scrollViewRef.current) {
+        return;
+      }
+
+      const targetY =
+        layout.height + 32 <= visibleViewportHeight
+          ? Math.max(0, layout.y - 16)
+          : Math.max(0, layout.y + layout.height + 24 - visibleViewportHeight);
+
+      scrollViewRef.current.scrollTo({ y: targetY, animated: true });
+    },
+    [visibleViewportHeight]
+  );
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || !focusedField || keyboardHeight <= 0) {
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      scrollToField(focusedField);
+    }, 90);
+
+    return () => clearTimeout(timer);
+  }, [focusedField, keyboardHeight, scrollToField]);
+
+  const handleRootLayout = (event) => {
+    const { height } = event.nativeEvent.layout;
+    setContainerHeight(height);
+    if (keyboardHeight === 0) {
+      setMaxContainerHeight((prev) => (height > prev ? height : prev));
+    }
+  };
+
+  const saveFieldLayout = (fieldKey, layout) => {
+    fieldLayoutsRef.current[fieldKey] = layout;
+  };
+
+  const handleFieldFocus = (fieldKey) => {
+    setFocusedField(fieldKey);
+    if (Platform.OS !== 'web' && keyboardHeight > 0) {
+      setTimeout(() => scrollToField(fieldKey), 50);
+    }
+  };
 
   const launchPicker = async (source) => {
     setErrorMessage('');
@@ -142,6 +234,8 @@ export default function RecipeFormScreen({
       return;
     }
 
+    Keyboard.dismiss();
+
     const trimmedTitle = nombre.trim();
     const parsedIngredients = parseMultilineItems(ingredientes);
     const parsedSteps = parseMultilineItems(preparacion);
@@ -193,240 +287,284 @@ export default function RecipeFormScreen({
 
   return (
     <ScreenContainer>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <View
+        style={[styles.flex, { paddingBottom: androidKeyboardPadding }]}
+        onLayout={handleRootLayout}
       >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <ScreenHeader
-            variant="inline"
-            title={headerTitle}
-            onPressBack={onPressBack}
-          />
+          <ScrollView
+            ref={scrollViewRef}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: Math.max(insets.bottom, 48) + 24 },
+            ]}
+          >
+            <ScreenHeader
+              variant="inline"
+              title={headerTitle}
+              onPressBack={() => {
+                Keyboard.dismiss();
+                onPressBack?.();
+              }}
+            />
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Imagen (opcional)</Text>
-            {image ? (
-              <View style={styles.imagePreviewCard}>
-                <Image
-                  source={image}
-                  style={styles.imagePreview}
-                  resizeMode="cover"
-                />
-                <View style={styles.imageActionsRow}>
-                  <TouchableOpacity
-                    style={styles.imageActionButton}
-                    onPress={() => launchPicker('library')}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name="images-outline" size={18} color={COLORS.primary} />
-                    <Text style={styles.imageActionText}>Cambiar</Text>
-                  </TouchableOpacity>
-                  {Platform.OS !== 'web' && (
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Imagen (opcional)</Text>
+              {image ? (
+                <View style={styles.imagePreviewCard}>
+                  <Image
+                    source={image}
+                    style={styles.imagePreview}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.imageActionsRow}>
                     <TouchableOpacity
                       style={styles.imageActionButton}
-                      onPress={() => launchPicker('camera')}
+                      onPress={() => launchPicker('library')}
                       activeOpacity={0.8}
                     >
-                      <Ionicons name="camera-outline" size={18} color={COLORS.primary} />
-                      <Text style={styles.imageActionText}>Cámara</Text>
+                      <Ionicons name="images-outline" size={18} color={COLORS.primary} />
+                      <Text style={styles.imageActionText}>Cambiar</Text>
                     </TouchableOpacity>
-                  )}
-                  <TouchableOpacity
-                    style={[styles.imageActionButton, styles.removeImageButton]}
-                    onPress={() => setImage(null)}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name="trash-outline" size={18} color="#D32F2F" />
-                    <Text style={styles.removeImageText}>Quitar</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.imageEmptyCard}>
-                <Ionicons name="image-outline" size={34} color={COLORS.primary} />
-                <Text style={styles.imageEmptyTitle}>Agrega una foto del platillo</Text>
-                <View style={styles.imageButtonsRow}>
-                  <TouchableOpacity
-                    style={styles.pickImageButton}
-                    onPress={() => launchPicker('library')}
-                    activeOpacity={0.85}
-                    accessibilityRole="button"
-                    accessibilityLabel="Elegir imagen de la galería"
-                  >
-                    <Ionicons name="images-outline" size={18} color={COLORS.white} />
-                    <Text style={styles.pickImageButtonText}>Galería</Text>
-                  </TouchableOpacity>
-                  {Platform.OS !== 'web' && (
+                    {Platform.OS !== 'web' && (
+                      <TouchableOpacity
+                        style={styles.imageActionButton}
+                        onPress={() => launchPicker('camera')}
+                        activeOpacity={0.8}
+                      >
+                        <Ionicons name="camera-outline" size={18} color={COLORS.primary} />
+                        <Text style={styles.imageActionText}>Cámara</Text>
+                      </TouchableOpacity>
+                    )}
                     <TouchableOpacity
-                      style={styles.pickImageButtonSecondary}
-                      onPress={() => launchPicker('camera')}
+                      style={[styles.imageActionButton, styles.removeImageButton]}
+                      onPress={() => setImage(null)}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="trash-outline" size={18} color="#D32F2F" />
+                      <Text style={styles.removeImageText}>Quitar</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.imageEmptyCard}>
+                  <Ionicons name="image-outline" size={34} color={COLORS.primary} />
+                  <Text style={styles.imageEmptyTitle}>Agrega una foto del platillo</Text>
+                  <View style={styles.imageButtonsRow}>
+                    <TouchableOpacity
+                      style={styles.pickImageButton}
+                      onPress={() => launchPicker('library')}
                       activeOpacity={0.85}
                       accessibilityRole="button"
-                      accessibilityLabel="Tomar foto con cámara"
+                      accessibilityLabel="Elegir imagen de la galería"
                     >
-                      <Ionicons name="camera-outline" size={18} color={COLORS.primary} />
-                      <Text style={styles.pickImageButtonSecondaryText}>Cámara</Text>
+                      <Ionicons name="images-outline" size={18} color={COLORS.white} />
+                      <Text style={styles.pickImageButtonText}>Galería</Text>
                     </TouchableOpacity>
-                  )}
+                    {Platform.OS !== 'web' && (
+                      <TouchableOpacity
+                        style={styles.pickImageButtonSecondary}
+                        onPress={() => launchPicker('camera')}
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel="Tomar foto con cámara"
+                      >
+                        <Ionicons name="camera-outline" size={18} color={COLORS.primary} />
+                        <Text style={styles.pickImageButtonSecondaryText}>Cámara</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
-              </View>
-            )}
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Nombre de la receta</Text>
-            <TextInput
-              style={styles.input}
-              value={nombre}
-              onChangeText={(text) => {
-                setErrorMessage('');
-                setNombre(text);
-              }}
-              placeholder="Ej. Tacos de pollo"
-              placeholderTextColor={COLORS.placeholder}
-            />
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Categoría (opcional)</Text>
-            <TouchableOpacity
-              style={styles.selectBox}
-              onPress={() => setCategoryMenuOpen(true)}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Seleccionar o crear categorías"
-            >
-              <Text
-                style={[
-                  styles.selectText,
-                  selectedCategories.length === 0 && styles.placeholderText,
-                ]}
-                numberOfLines={1}
-              >
-                {categoryLabel}
-              </Text>
-              <Ionicons
-                name={categoryMenuOpen ? 'caret-up' : 'caret-down'}
-                size={16}
-                color={COLORS.textPrimary}
-              />
-            </TouchableOpacity>
-
-            {selectedCategories.length > 0 && (
-              <View style={styles.selectedChipsWrap}>
-                {selectedCategories.map((category) => (
-                  <TouchableOpacity
-                    key={category}
-                    style={styles.selectedChip}
-                    onPress={() => toggleCategory(category)}
-                    activeOpacity={0.75}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Quitar categoría ${category}`}
-                  >
-                    <View style={styles.chipDot} />
-                    <Text style={styles.selectedChipText}>{category}</Text>
-                    <Ionicons
-                      name="close"
-                      size={14}
-                      color={COLORS.textPrimary}
-                      style={styles.chipRemoveIcon}
-                    />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Ingredientes</Text>
-            <TextInput
-              style={[styles.input, styles.multilineInput]}
-              value={ingredientes}
-              onChangeText={(text) => {
-                setErrorMessage('');
-                setIngredientes(text);
-              }}
-              placeholder={'Ej.\n• Pechuga de pollo\n• 1 cebolla\n• ...'}
-              placeholderTextColor={COLORS.placeholder}
-              multiline
-              textAlignVertical="top"
-            />
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Preparación</Text>
-            <TextInput
-              style={[styles.input, styles.multilineInput]}
-              value={preparacion}
-              onChangeText={(text) => {
-                setErrorMessage('');
-                setPreparacion(text);
-              }}
-              placeholder={'Ej.\n• Paso 1: Cocer el pollo\n• Paso 2: ...\n• ...'}
-              placeholderTextColor={COLORS.placeholder}
-              multiline
-              textAlignVertical="top"
-            />
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Tiempo de preparación (minutos)</Text>
-            <TextInput
-              style={styles.input}
-              value={tiempo}
-              onChangeText={handleTimeChange}
-              placeholder="Solo números, en minutos (ej. 45 o 90)"
-              placeholderTextColor={COLORS.placeholder}
-              keyboardType="number-pad"
-              maxLength={4}
-            />
-            {showHoursPreview && (
-              <Text style={styles.durationPreview}>
-                Equivale a {formatDuration(parsedPreviewMinutes)}
-              </Text>
-            )}
-          </View>
-
-          {!!errorMessage && (
-            <View style={styles.errorBanner}>
-              <Ionicons name="alert-circle" size={18} color={COLORS.primary} />
-              <Text style={styles.errorText}>{errorMessage}</Text>
+              )}
             </View>
-          )}
 
-          <TouchableOpacity
-            style={[styles.saveButton, isBusy && styles.buttonDisabled]}
-            onPress={handlePressSave}
-            disabled={isBusy}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={submitLabel}
-          >
-            <Text style={styles.saveButtonText}>
-              {isSaving ? submittingLabel : submitLabel}
-            </Text>
-          </TouchableOpacity>
+            <View
+              style={styles.fieldGroup}
+              onLayout={(e) => saveFieldLayout('nombre', e.nativeEvent.layout)}
+            >
+              <Text style={styles.label}>Nombre de la receta</Text>
+              <TextInput
+                style={styles.input}
+                value={nombre}
+                onChangeText={(text) => {
+                  setErrorMessage('');
+                  setNombre(text);
+                }}
+                onFocus={() => handleFieldFocus('nombre')}
+                placeholder="Ej. Tacos de pollo"
+                placeholderTextColor={COLORS.placeholder}
+                returnKeyType="next"
+                onSubmitEditing={() => ingredientesInputRef.current?.focus()}
+              />
+            </View>
 
-          {!!onPressDelete && (
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Categoría (opcional)</Text>
+              <TouchableOpacity
+                style={styles.selectBox}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setCategoryMenuOpen(true);
+                }}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Seleccionar o crear categorías"
+              >
+                <Text
+                  style={[
+                    styles.selectText,
+                    selectedCategories.length === 0 && styles.placeholderText,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {categoryLabel}
+                </Text>
+                <Ionicons
+                  name={categoryMenuOpen ? 'caret-up' : 'caret-down'}
+                  size={16}
+                  color={COLORS.textPrimary}
+                />
+              </TouchableOpacity>
+
+              {selectedCategories.length > 0 && (
+                <View style={styles.selectedChipsWrap}>
+                  {selectedCategories.map((category) => (
+                    <TouchableOpacity
+                      key={category}
+                      style={styles.selectedChip}
+                      onPress={() => toggleCategory(category)}
+                      activeOpacity={0.75}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Quitar categoría ${category}`}
+                    >
+                      <View style={styles.chipDot} />
+                      <Text style={styles.selectedChipText}>{category}</Text>
+                      <Ionicons
+                        name="close"
+                        size={14}
+                        color={COLORS.textPrimary}
+                        style={styles.chipRemoveIcon}
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </View>
+
+            <View
+              style={styles.fieldGroup}
+              onLayout={(e) => saveFieldLayout('ingredientes', e.nativeEvent.layout)}
+            >
+              <Text style={styles.label}>Ingredientes</Text>
+              <TextInput
+                ref={ingredientesInputRef}
+                style={[styles.input, styles.multilineInput]}
+                value={ingredientes}
+                onChangeText={(text) => {
+                  setErrorMessage('');
+                  setIngredientes(text);
+                }}
+                onFocus={() => handleFieldFocus('ingredientes')}
+                onContentSizeChange={() => {
+                  if (focusedField === 'ingredientes' && keyboardHeight > 0) {
+                    scrollToField('ingredientes');
+                  }
+                }}
+                placeholder={'Ej.\n• Pechuga de pollo\n• 1 cebolla\n• ...'}
+                placeholderTextColor={COLORS.placeholder}
+                multiline
+                textAlignVertical="top"
+              />
+            </View>
+
+            <View
+              style={styles.fieldGroup}
+              onLayout={(e) => saveFieldLayout('preparacion', e.nativeEvent.layout)}
+            >
+              <Text style={styles.label}>Preparación</Text>
+              <TextInput
+                style={[styles.input, styles.multilineInput]}
+                value={preparacion}
+                onChangeText={(text) => {
+                  setErrorMessage('');
+                  setPreparacion(text);
+                }}
+                onFocus={() => handleFieldFocus('preparacion')}
+                onContentSizeChange={() => {
+                  if (focusedField === 'preparacion' && keyboardHeight > 0) {
+                    scrollToField('preparacion');
+                  }
+                }}
+                placeholder={'Ej.\n• Paso 1: Cocer el pollo\n• Paso 2: ...\n• ...'}
+                placeholderTextColor={COLORS.placeholder}
+                multiline
+                textAlignVertical="top"
+              />
+            </View>
+
+            <View
+              style={styles.fieldGroup}
+              onLayout={(e) => saveFieldLayout('tiempo', e.nativeEvent.layout)}
+            >
+              <Text style={styles.label}>Tiempo de preparación (minutos)</Text>
+              <TextInput
+                style={styles.input}
+                value={tiempo}
+                onChangeText={handleTimeChange}
+                onFocus={() => handleFieldFocus('tiempo')}
+                placeholder="Solo números, en minutos (ej. 45 o 90)"
+                placeholderTextColor={COLORS.placeholder}
+                keyboardType="number-pad"
+                maxLength={4}
+              />
+              {showHoursPreview && (
+                <Text style={styles.durationPreview}>
+                  Equivale a {formatDuration(parsedPreviewMinutes)}
+                </Text>
+              )}
+            </View>
+
+            {!!errorMessage && (
+              <View style={styles.errorBanner}>
+                <Ionicons name="alert-circle" size={18} color={COLORS.primary} />
+                <Text style={styles.errorText}>{errorMessage}</Text>
+              </View>
+            )}
+
             <TouchableOpacity
-              style={[styles.deleteButton, isBusy && styles.buttonDisabled]}
-              onPress={onPressDelete}
+              style={[styles.saveButton, isBusy && styles.buttonDisabled]}
+              onPress={handlePressSave}
               disabled={isBusy}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={deleteLabel}
+              accessibilityLabel={submitLabel}
             >
-              <Ionicons name="trash-outline" size={20} color="#D32F2F" />
-              <Text style={styles.deleteButtonText}>{deleteLabel}</Text>
+              <Text style={styles.saveButtonText}>
+                {isSaving ? submittingLabel : submitLabel}
+              </Text>
             </TouchableOpacity>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+
+            {!!onPressDelete && (
+              <TouchableOpacity
+                style={[styles.deleteButton, isBusy && styles.buttonDisabled]}
+                onPress={onPressDelete}
+                disabled={isBusy}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={deleteLabel}
+              >
+                <Ionicons name="trash-outline" size={20} color="#D32F2F" />
+                <Text style={styles.deleteButtonText}>{deleteLabel}</Text>
+              </TouchableOpacity>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
 
       <CategoryDropdownModal
         visible={categoryMenuOpen}

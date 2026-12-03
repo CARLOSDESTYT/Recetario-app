@@ -1,5 +1,6 @@
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ScreenContainer from '../components/ScreenContainer';
 import ScreenHeader from '../components/ScreenHeader';
 import { useRecipes } from '../context/RecipesContext';
@@ -14,6 +15,8 @@ export default function DetalleRecetaScreen({
   onPressEdit,
 }) {
   const { recipes } = useRecipes();
+  const insets = useSafeAreaInsets();
+  const fabBottom = Math.max(insets.bottom, 48) + 20;
   const paramRecipe = route?.params?.recipe ?? recipe;
   const currentRecipe =
     (paramRecipe?.id && recipes.find((item) => item.id === paramRecipe.id)) ||
@@ -52,7 +55,10 @@ export default function DetalleRecetaScreen({
       <View style={styles.root}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: fabBottom + 84 },
+          ]}
         >
           <ScreenHeader
             variant="inline"
@@ -112,7 +118,7 @@ export default function DetalleRecetaScreen({
 
         {!!currentRecipe && (
           <TouchableOpacity
-            style={styles.fab}
+            style={[styles.fab, { bottom: fabBottom }]}
             onPress={handlePressEdit}
             activeOpacity={0.85}
             accessibilityRole="button"
