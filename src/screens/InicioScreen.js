@@ -30,7 +30,6 @@ export default function InicioScreen({
   const insets = useSafeAreaInsets();
   const fabBottom = Math.max(insets.bottom, 48) + 20;
 
-  const [searchQuery, setSearchQuery] = useState('');
   const [infoVisible, setInfoVisible] = useState(false);
 
   const handlePressRecipe = (recipe) => {
@@ -51,10 +50,10 @@ export default function InicioScreen({
 
   const handlePressSearch = () => {
     if (onPressSearch) {
-      onPressSearch(searchQuery);
+      onPressSearch();
       return;
     }
-    navigation?.navigate('Recetas', { query: searchQuery });
+    navigation?.navigate('Recetas');
   };
 
   return (
@@ -84,9 +83,7 @@ export default function InicioScreen({
           </View>
 
           <SearchBar
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onPressSearch={handlePressSearch}
+            onPress={handlePressSearch}
             style={styles.searchBar}
           />
 
