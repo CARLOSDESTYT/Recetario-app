@@ -61,6 +61,9 @@ Actualmente existen aplicaciones que sugieren qué cocinar con los ingredientes 
 - **Edición de recetas:** “En el detalle de receta añade un botón para editar. Crea una pantalla de edición similar a la de agregar receta que permita modificar todos sus detalles e incluya un botón para borrar la receta.”
 - **Instalación y ejecución:** “Instala las dependencias y ejecuta el proyecto.”
 - **Información del equipo:** “Añade en la sección de información los integrantes Diego Maximiliano Llamas Guerrero, Carlos Emanuel Plascencia Gonzalez, Valeria Lizzeth Pérez Molgado y Juan Pablo Ramirez Baltierra, además del profesor Zeus Emanuel Gutierrez Cobian. No asignes roles a los integrantes.”
+- **Ajustes visuales, teclado y correcciones en Expo Go:** “Necesito que realices unas correcciones: 1- Mueve un poco los botones de añadir receta y editar receta hacia arriba, aproximadamente el tamaño de la barra de botones de navegación inferior de los celulares moviles. 2- Al ser una aplicación movil, se tiene que abrir el teclado para escribir en añadir y editar receta, sin embargo al abrir el teclado puede llegar a tapar el campo donde se está escribiendo, entonces, quiero que hagas que al poner el teclado ponga un campo flotante arriba del teclado para ver lo que se escribe. 3- También hay un bug en la imagen del osito de la vista principal, donde las letras parecen hacerse hacia abajo y el oso hacia arriba, al replicar la resolución en inspeccionar no existe ese problema, este unicamente ocurre al usar expo go, intenta repararlo. 4- Cambia el nombre de Zeuz por Zeus en la seccion de información.”
+- **Desplazamiento de vista con teclado:** “Modifica lo del campo flotante y en su lugar haz algo similar a WhatsApp, donde al abrir el teclado todo se mueve hacia arriba apuntando al campo en el que se va a escribir.”
+- **Acceso directo y título en búsqueda:** “Quiero que modifiques el componente del buscador en la página de mis recetas, en lugar de ser un campo, este abrirá directamente la ventana de búsqueda de recetas independientemente de donde hagas click. Adicionalmente modifica el nombre en ‘resultados de búsqueda’ por ‘Buscar receta:’.”
 
 ---
 
@@ -165,10 +168,15 @@ recetario-app/
 | :---: | :---: |
 | ![Agregar receta parte 1](docs/captura-agregar-receta-1.jpg) | ![Agregar receta parte 2](docs/captura-agregar-receta-2.jpg) |
 
+---
+
+## 12. Enlaces del proyecto
+- **Link del repositorio:** https://github.com/CARLOSDESTYT/Recetario-app
+- **Link de despliegue o evidencia de ejecución:** https://drive.google.com/file/d/1jrYv6w_K9LGf8t7dkFXLuiW-ZwIXF6Rw/view?usp=sharing
 
 ---
 
-## 12. Conclusiones del equipo
+## 13. Conclusiones del equipo
 
 ### Carlos Emanuel Plascencia Gonzalez *(Líder técnico)*
 Esta actividad representó un buen ejercicio de coordinación y gestión de equipo, para sincronizar e integrar el trabajo de todos en una sola aplicación funcional. Desde mi rol como líder técnico, el proyecto me permitió consolidar la arquitectura en React Native y Expo para asegurar que la navegación, el almacenamiento local con AsyncStorage y el flujo de datos operan sin conflictos. Además, comprobar cómo la integración estratégica de herramientas de inteligencia artificial acelera significativamente los tiempos de desarrollo y resolución de problemas. Sin duda, esta dinámica de trabajo nos deja bases sólidas y una dinámica de colaboración muy eficiente para futuros desarrollos como nuestro proyecto modular.
